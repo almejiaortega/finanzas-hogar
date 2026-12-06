@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finanzas del Hogar — Control Familiar de Gastos</title>
+  <meta name="description" content="Aplicación gratuita para monitorear gastos familiares, presupuestos, pagos fijos y consumos automáticos de tarjeta de crédito." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Barra lateral (escritorio) -->
+    <aside class="sidebar" aria-label="Menú principal">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">🏡</div>
+        <div>
+          <div class="brand-name" id="sidebarHouseholdName">Finanzas del Hogar</div>
+          <div class="brand-sub" id="sidebarModeBadge">Modo prueba local</div>
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary btn-block" id="btnNewTxSidebar">
+        <span>+</span> Registrar movimiento
+      </button>
+
+      <nav class="nav-list">
+        <button type="button" class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">📊</span>
+          <span>Resumen</span>
+        </button>
+        <button type="button" class="nav-item" data-view="movements">
+          <span class="nav-icon">🧾</span>
+          <span>Movimientos</span>
+        </button>
+        <button type="button" class="nav-item" data-view="budgets">
+          <span class="nav-icon">🎯</span>
+          <span>Presupuestos</span>
+        </button>
+        <button type="button" class="nav-item" data-view="recurring">
+          <span class="nav-icon">🔁</span>
+          <span>Gastos fijos</span>
+          <span class="nav-pill" id="pillPendingRecurring" hidden>0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="cards">
+          <span class="nav-icon">💳</span>
+          <span>Tarjetas y Gmail</span>
+          <span class="nav-pill warn" id="pillPendingCards" hidden>0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="settings">
+          <span class="nav-icon">👨‍👩‍👦</span>
+          <span>Familia y Nube</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sync-status" id="sidebarSyncStatus">
+          <span class="status-dot local"></span>
+          <span>Datos guardados en este dispositivo</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Contenido principal -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="page-title" id="pageTitle">Resumen del mes</h1>
+          <div class="month-picker" aria-label="Seleccionar mes">
+            <button type="button" class="icon-btn" id="btnPrevMonth" aria-label="Mes anterior">‹</button>
+            <span class="month-label" id="currentMonthLabel">Diciembre 2026</span>
+            <button type="button" class="icon-btn" id="btnNextMonth" aria-label="Mes siguiente">›</button>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-secondary" id="btnSyncCloud" hidden>↻ Actualizar nube</button>
+          <button type="button" class="btn btn-primary" id="btnNewTxTop">+ Nuevo movimiento</button>
+        </div>
+      </header>
+
+      <!-- Navegación móvil -->
+      <nav class="mobile-nav" aria-label="Navegación rápida">
+        <button type="button" class="mobile-tab active" data-view="dashboard">📊 Resumen</button>
+        <button type="button" class="mobile-tab" data-view="movements">🧾 Movimientos</button>
+        <button type="button" class="mobile-tab" data-view="budgets">🎯 Presupuestos</button>
+        <button type="button" class="mobile-tab" data-view="recurring">🔁 Fijos</button>
+        <button type="button" class="mobile-tab" data-view="cards">💳 Tarjetas</button>
+        <button type="button" class="mobile-tab" data-view="settings">👨‍👩‍👦 Familia</button>
+      </nav>
+
+      <!-- Mensajes / Notificaciones toast -->
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+      <main class="content">
+        <!-- ================= VISTA 1: RESUMEN ================= -->
+        <section class="view active" id="view-dashboard">
+          <div id="dashboardAlerts" class="alerts-stack"></div>
+
+          <div class="kpi-grid">
+            <article class="kpi-card">
+              <div class="kpi-label">Ingresos del mes</div>
+              <div class="kpi-value positive" id="kpiIncome">$0.00</div>
+              <div class="kpi-meta" id="kpiIncomeMeta">0 ingresos</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Gastos del mes</div>
+              <div class="kpi-value negative" id="kpiExpense">$0.00</div>
+              <div class="kpi-meta" id="kpiExpenseMeta">0 gastos</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Saldo disponible</div>
+              <div class="kpi-value" id="kpiBalance">$0.00</div>
+              <div class="kpi-meta" id="kpiBalanceMeta">Ingresos menos gastos</div>
+            </article>
+            <article class="kpi-card">
+              <div class="kpi-label">Consumos con tarjeta</div>
+              <div class="kpi-value accent" id="kpiCards">$0.00</div>
+              <div class="kpi-meta" id="kpiCardsMeta">0 compras con crédito</div>
+            </article>
+          </div>
+
+          <div class="grid-2">
+            <article class="card">
+              <div class="card-header">
+                <h2>Gastos por categoría</h2>
+                <button type="button" class="link-btn" data-jump="budgets">Ver presupuestos →</button>
+              </div>
+              <div id="chartCategories"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <h2>Gastos por integrante</h2>
+                <span class="muted-small" id="membersHint">Mamá · Papá · Hijo</span>
+              </div>
+              <div id="chartMembers"></div>
+            </article>
+          </div>
+
+          <div class="grid-2">
+            <article class="card">
+              <div class="card-header">
+                <h2>Evolución (últimos 6 meses)</h2>
+                <span class="muted-small">Ingresos vs. Gastos</span>
+              </div>
+              <div id="chartTrend"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <h2>Últimos movimientos</h2>
+                <button type="button" class="link-btn" data-jump="movements">Ver todos →</button>
+              </div>
+              <div id="dashboardRecentList" class="tx-compact-list"></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================= VISTA 2: MOVIMIENTOS ================= -->
+        <section class="view" id="view-movements">
+          <article class="card">
+            <div class="filters-bar">
+              <input type="search" id="filterSearch" class="input" placeholder="Buscar comercio, nota o tarjeta..." aria-label="Buscar movimientos" />
+              <select id="filterType" class="select" aria-label="Filtrar por tipo">
+                <option value="all">Todos (gastos e ingresos)</option>
+                <option value="expense">Solo gastos</option>
+                <option value="income">Solo ingresos</option>
+              </select>
+              <select id="filterMember" class="select" aria-label="Filtrar por integrante"></select>
+              <select id="filterCategory" class="select" aria-label="Filtrar por categoría"></select>
+              <select id="filterPayment" class="select" aria-label="Filtrar por método de pago">
+                <option value="all">Todos los métodos</option>
+                <option value="efectivo">💵 Efectivo</option>
+                <option value="tarjeta_credito">💳 Tarjeta de crédito</option>
+                <option value="tarjeta_debito">🏧 Tarjeta de débito</option>
+                <option value="transferencia">🏦 Transferencia</option>
+              </select>
+              <button type="button" class="btn btn-secondary" id="btnExportCsv">⬇ Exportar CSV</button>
+            </div>
+
+            <div class="table-summary" id="movementsSummary"></div>
+
+            <div class="table-wrap">
+              <table class="tx-table">
+                <thead>
+                  <tr>
+                    <th>Fecha</th>
+                    <th>Descripción</th>
+                    <th>Categoría</th>
+                    <th>Integrante</th>
+                    <th>Pago</th>
+                    <th class="num">Monto</th>
+                    <th class="actions-col">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="movementsTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ================= VISTA 3: PRESUPUESTOS ================= -->
+        <section class="view" id="view-budgets">
+          <article class="card budget-overview-card">
+            <div class="card-header">
+              <div>
+                <h2>Presupuesto total del mes</h2>
+                <p class="muted-small">Define un límite mensual por categoría. Te avisaremos al llegar al 80% y al 100%.</p>
+              </div>
+              <div class="budget-totals">
+                <span id="budgetTotalSpent">$0.00</span>
+                <span class="muted-small">de</span>
+                <strong id="budgetTotalLimit">$0.00</strong>
+              </div>
+            </div>
+            <div class="progress-track lg">
+              <div class="progress-fill" id="budgetTotalBar" style="width:0%"></div>
+            </div>
+          </article>
+
+          <div id="budgetsGrid" class="budgets-grid"></div>
+        </section>
+
+        <!-- ================= VISTA 4: GASTOS FIJOS ================= -->
+        <section class="view" id="view-recurring">
+          <div class="grid-recurring">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Cuentas fijas del hogar</h2>
+                  <p class="muted-small">Marca cada cuenta como pagada en 1 clic para registrarla automáticamente en el mes.</p>
+                </div>
+                <div class="recurring-summary-badge" id="recurringSummaryBadge">0 / 0 pagados</div>
+              </div>
+              <div id="recurringList" class="recurring-list"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <h2>Agregar gasto fijo</h2>
+              </div>
+              <form id="formAddRecurring" class="stack-form">
+                <label class="field">
+                  <span>Nombre de la cuenta</span>
+                  <input type="text" name="name" class="input" placeholder="Ej. Planilla de luz, Internet, Alquiler" required />
+                </label>
+                <div class="form-row-2">
+                  <label class="field">
+                    <span>Monto estimado ($ USD)</span>
+                    <input type="number" name="expected_amount" class="input" step="0.01" min="0" placeholder="45.00" required />
+                  </label>
+                  <label class="field">
+                    <span>Día de vencimiento (1-31)</span>
+                    <input type="number" name="due_day" class="input" min="1" max="31" value="10" required />
+                  </label>
+                </div>
+                <div class="form-row-2">
+                  <label class="field">
+                    <span>Categoría</span>
+                    <select name="category" id="recurringCategorySelect" class="select"></select>
+                  </label>
+                  <label class="field">
+                    <span>Responsable</span>
+                    <select name="member_name" id="recurringMemberSelect" class="select"></select>
+                  </label>
+                </div>
+                <label class="field">
+                  <span>Método de pago habitual</span>
+                  <select name="payment_method" class="select">
+                    <option value="transferencia">🏦 Transferencia</option>
+                    <option value="tarjeta_debito">🏧 Tarjeta de débito</option>
+                    <option value="tarjeta_credito">💳 Tarjeta de crédito</option>
+                    <option value="efectivo">💵 Efectivo</option>
+                  </select>
+                </label>
+                <button type="submit" class="btn btn-primary btn-block">+ Guardar gasto fijo</button>
+              </form>
+            </article>
+          </div>
+        </section>
+
+        <!-- ================= VISTA 5: TARJETAS Y LECTOR GMAIL ================= -->
+        <section class="view" id="view-cards">
+          <div class="grid-2">
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Consumos detectados por correo</h2>
+                  <p class="muted-small">Revisa y aprueba los gastos que llegan automáticamente del Gmail de tu esposo.</p>
+                </div>
+              </div>
+              <div id="cardReviewList" class="review-list"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <div>
+                  <h2>Resumen por tarjeta este mes</h2>
+                  <p class="muted-small">Total acumulado por tarjeta de crédito en el mes seleccionado.</p>
+                </div>
+              </div>
+              <div id="cardsBreakdownList" class="cards-breakdown"></div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Probador en vivo del lector de correos bancarios</h2>
+                <p class="muted-small">Pega aquí el texto de cualquier alerta bancaria (o usa un ejemplo) para ver cómo el lector extrae monto, comercio, tarjeta y categoría automáticamente.</p>
+              </div>
+              <div class="sample-buttons" id="sampleEmailButtons"></div>
+            </div>
+            <div class="grid-2">
+              <div>
+                <textarea id="emailTesterInput" class="textarea" rows="7" placeholder="Pega aquí un correo de alerta de consumo de tu banco..."></textarea>
+                <div class="form-actions-left">
+                  <button type="button" class="btn btn-primary" id="btnTestEmailParse">🔍 Probar detección</button>
+                  <button type="button" class="btn btn-secondary" id="btnClearEmailTest">Limpiar</button>
+                </div>
+              </div>
+              <div id="emailParseResult" class="parse-result-box">
+                <div class="empty-chart">Haz clic en un ejemplo arriba o pega un correo real para probar el lector automático.</div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card">
+            <div class="card-header">
+              <div>
+                <h2>Conexión automática 24/7 con el Gmail de tu esposo</h2>
+                <p class="muted-small">100% gratis, corre dentro del Gmail de tu esposo cada 10 minutos sin compartir contraseñas y sin dejar ninguna PC encendida.</p>
+              </div>
+            </div>
+            <div id="gmailScriptCloudNotice" class="alert-banner info" hidden>
+              <span>Primero crea tu cuenta y tu hogar en <strong>Familia y Nube</strong> para generar el código con el token secreto de tu familia ya completado.</span>
+              <button type="button" class="btn btn-sm btn-secondary" data-jump="settings">Ir a Familia y Nube →</button>
+            </div>
+            <div class="token-box">
+              <div>
+                <div class="muted-small">Token secreto del hogar (se incluye automáticamente en el código de abajo):</div>
+                <code class="token-value" id="householdIngestToken">—</code>
+              </div>
+              <div class="token-actions">
+                <button type="button" class="btn btn-secondary" id="btnCopyToken">📋 Copiar token</button>
+                <button type="button" class="btn btn-secondary" id="btnRotateToken">↻ Regenerar</button>
+              </div>
+            </div>
+            <div class="form-row-2" style="margin-bottom:14px; align-items:end;">
+              <label class="field">
+                <span>¿A nombre de quién se registran los correos del Gmail de tu esposo?</span>
+                <select id="gmailDefaultMember" class="select"></select>
+              </label>
+              <div class="btn-row">
+                <button type="button" class="btn btn-primary" id="btnCopyReadyScript">📋 Copiar código listo para Gmail</button>
+                <button type="button" class="btn btn-secondary" id="btnDownloadReadyScript">⬇ Descargar código (.txt)</button>
+              </div>
+            </div>
+            <ol class="setup-steps">
+              <li>Haz clic en <strong>📋 Copiar código listo para Gmail</strong> (o descárgalo para enviárselo por WhatsApp a tu esposo). <em>No hay que editar ni una sola línea.</em></li>
+              <li>Desde el navegador donde esté abierto el <strong>Gmail de tu esposo</strong>, entra a <strong>script.google.com</strong> y haz clic en <strong>Nuevo proyecto</strong>.</li>
+              <li>Borra el texto corto que aparece por defecto, pega el código completo y haz clic en <strong>Guardar</strong> (icono de disquete).</li>
+              <li>En el menú superior elige <code>probarLecturaSinEnviar</code> y pulsa <strong>Ejecutar</strong> (Google pedirá permiso una sola vez para leer los correos del banco; acéptalo).</li>
+              <li>Finalmente elige <code>instalarDisparadorAutomatico</code> y pulsa <strong>Ejecutar</strong> una sola vez. ¡Listo! Cada consumo nuevo de su tarjeta aparecerá arriba automáticamente.</li>
+            </ol>
+          </article>
+        </section>
+
+        <!-- ================= VISTA 6: FAMILIA Y NUBE ================= -->
+        <section class="view" id="view-settings">
+          <div class="grid-2">
+            <article class="card">
+              <div class="card-header">
+                <h2>Integrantes y nombre del hogar</h2>
+              </div>
+              <form id="formHouseholdSettings" class="stack-form">
+                <label class="field">
+                  <span>Nombre del hogar</span>
+                  <input type="text" id="inputHouseholdName" class="input" placeholder="Ej. Familia Villena" required />
+                </label>
+                <label class="field">
+                  <span>Integrantes (separados por coma)</span>
+                  <input type="text" id="inputMemberLabels" class="input" placeholder="Mamá, Papá, Moisés" required />
+                  <small class="muted-small">Estos nombres aparecerán al registrar gastos y en los gráficos por persona.</small>
+                </label>
+                <button type="submit" class="btn btn-primary">Guardar cambios</button>
+              </form>
+
+              <hr class="divider" />
+
+              <h3>Respaldo y datos de prueba</h3>
+              <p class="muted-small">En modo local puedes exportar una copia en JSON, restaurar un respaldo o limpiar los datos de ejemplo cuando vayas a empezar en serio.</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-secondary" id="btnBackupJson">⬇ Descargar respaldo JSON</button>
+                <label class="btn btn-secondary file-btn">
+                  ⬆ Importar JSON
+                  <input type="file" id="inputImportJson" accept="application/json" hidden />
+                </label>
+                <button type="button" class="btn btn-secondary" id="btnResetDemo">↺ Cargar ejemplo</button>
+                <button type="button" class="btn btn-danger-outline" id="btnClearLocal">🗑 Vaciar movimientos</button>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-header">
+                <h2>Nube compartida (Supabase)</h2>
+                <span class="badge" id="cloudConfigBadge">Sin configurar</span>
+              </div>
+              <div id="cloudPanelContent"></div>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: NUEVO / EDITAR MOVIMIENTO ================= -->
+  <div class="modal-backdrop" id="modalTxBackdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTxTitle">
+      <div class="modal-header">
+        <h2 id="modalTxTitle">Registrar movimiento</h2>
+        <button type="button" class="icon-btn" id="btnCloseTxModal" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="formTransaction" class="stack-form">
+        <input type="hidden" name="id" />
+        <div class="segmented" role="radiogroup" aria-label="Tipo de movimiento">
+          <button type="button" class="seg-btn active" data-tx-type="expense">Gasto</button>
+          <button type="button" class="seg-btn" data-tx-type="income">Ingreso</button>
+        </div>
+        <input type="hidden" name="type" value="expense" />
+
+        <div class="form-row-2">
+          <label class="field">
+            <span>Monto ($ USD)</span>
+            <input type="number" name="amount" class="input input-lg" step="0.01" min="0.01" placeholder="0.00" required />
+          </label>
+          <label class="field">
+            <span>Fecha</span>
+            <input type="date" name="occurred_on" class="input" required />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Descripción o comercio</span>
+          <input type="text" name="description" id="txDescriptionInput" class="input" placeholder="Ej. Supermaxi, Gasolina, Planilla de luz" required />
+        </label>
+
+        <div class="form-row-2">
+          <label class="field">
+            <span>Categoría</span>
+            <select name="category" id="txCategorySelect" class="select"></select>
+          </label>
+          <label class="field">
+            <span>¿Quién pagó / registró?</span>
+            <select name="member_name" id="txMemberSelect" class="select"></select>
+          </label>
+        </div>
+
+        <div class="form-row-2">
+          <label class="field">
+            <span>Método de pago</span>
+            <select name="payment_method" id="txPaymentSelect" class="select">
+              <option value="efectivo">💵 Efectivo</option>
+              <option value="tarjeta_credito">💳 Tarjeta de crédito</option>
+              <option value="tarjeta_debito">🏧 Tarjeta de débito</option>
+              <option value="transferencia">🏦 Transferencia</option>
+            </select>
+          </label>
+          <label class="field" id="cardLabelField" hidden>
+            <span>Tarjeta (opcional)</span>
+            <input type="text" name="card_label" class="input" placeholder="Ej. Visa Pichincha ••4821" />
+          </label>
+        </div>
+
+        <div class="form-row-2" id="installmentsRow" hidden>
+          <label class="field">
+            <span>Cuotas / Diferido</span>
+            <input type="number" name="installments" class="input" min="1" max="60" value="1" />
+          </label>
+          <div></div>
+        </div>
+
+        <label class="field">
+          <span>Notas (opcional)</span>
+          <input type="text" name="notes" class="input" placeholder="Detalles adicionales..." />
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btnCancelTxModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveTx">Guardar movimiento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CONFIRMAR PAGO DE GASTO FIJO ================= -->
+  <div class="modal-backdrop" id="modalPayBillBackdrop" hidden>
+    <div class="modal modal-sm" role="dialog" aria-modal="true" aria-labelledby="modalPayBillTitle">
+      <div class="modal-header">
+        <h2 id="modalPayBillTitle">Registrar pago de cuenta fija</h2>
+        <button type="button" class="icon-btn" id="btnClosePayBill" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="formPayBill" class="stack-form">
+        <input type="hidden" name="bill_id" />
+        <p class="muted-small" id="payBillDesc"></p>
+        <label class="field">
+          <span>Monto real pagado este mes ($ USD)</span>
+          <input type="number" name="actual_amount" class="input input-lg" step="0.01" min="0.01" required />
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btnCancelPayBill">Cancelar</button>
+          <button type="submit" class="btn btn-primary">✓ Marcar como pagado</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="supabase-config.js"></script>
+  <script src="js/categories.js"></script>
+  <script src="js/email-parser.js"></script>
+  <script src="js/gmail-script-builder.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
